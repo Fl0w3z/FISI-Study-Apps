@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FI Systemintegration — Lern-App | IHK Umschulung</title>
+<!--
+  ============================================================
+  FACHINFORMATIKER SYSTEMINTEGRATION - LERN-WEBAPP
+  Single-File | Vanilla JS | Offline | Dark Mode
+  localStorage: XP, Level, Streak, Fortschritt pro Thema
+  Tastatur: 1-4 zum Auswählen, Enter zum Bestätigen / Weiter
+  ============================================================
+-->
+<style>
+  /* ============ DESIGN TOKENS ============ */
+  :root{
+    --bg:#0b0f17; --card:#121826; --card2:#162032;
+    --border:#222b3e; --text:#e6edf7; --muted:#93a4bd;
+    --accent:#22d3ee; --accent2:#34d399; --danger:#f87171;
+    --warn:#fbbf24; --radius:16px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  body{background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; line-height:1.6}
+  a{color:var(--accent)} button{font-family:inherit; cursor:pointer}
+  /* ============ HEADER ============ */
+  header{position:sticky; top:0; z-index:20; background:rgba(11,15,23,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--border); padding:14px 20px; display:flex; flex-wrap:wrap; gap:14px; align-items:center; justify-content:space-between}
+  .logo{font-weight:900; font-size:1.15rem} .logo span{color:var(--accent)}
+  .logo small{display:block; font-weight:400; color:var(--muted); font-size:.8rem}
+  .stats{display:flex; gap:10px; flex-wrap:wrap}
+  .stat{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:8px 14px; min-width:105px}
+  .stat b{display:block; color:var(--accent)} .stat:nth-child(2) b{color:var(--accent2)} .stat:nth-child(3) b{color:var(--warn)}
+  .stat small{color:var(--muted); font-size:.75rem; text-transform:uppercase; letter-spacing:.06em}
+  .xpbar{height:8px; background:#1e293b; border-radius:99px; overflow:hidden; margin-top:6px; min-width:110px}
+  .xpbar i{display:block; height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:.4s}
+  /* ============ NAVIGATION ============ */
+  nav{position:sticky; top:72px; z-index:19; background:var(--bg); padding:12px 16px; display:flex; gap:8px; flex-wrap:wrap; justify-content:center}
+  nav button{background:var(--card); color:var(--text); border:1px solid var(--border); padding:9px 14px; border-radius:99px; font-weight:600}
+  nav button:hover{border-color:var(--accent); color:var(--accent)}
+  nav button.active{background:var(--accent); color:#06202a; border-color:var(--accent)}
+  nav button.green.active{background:var(--accent2); color:#052e1f}
+  /* ============ LAYOUT ============ */
+  main{max-width:1120px; margin:0 auto; padding:22px 16px 60px}
+  .view{display:none} .view.active{display:block; animation:fade .25s ease}
+  @keyframes fade{from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none}}
+  h1{font-size:clamp(1.6rem,4vw,2.4rem); line-height:1.15} h2{margin:26px 0 12px} h3{margin-bottom:8px}
+  .lead{color:var(--muted); max-width:760px; margin:10px 0 20px}
+  .grid{display:grid; gap:16px; grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:20px}
+  .card:hover{border-color:#2f4a6b}
+  .icon{font-size:2rem} .tag{display:inline-block; background:#0e2a33; color:var(--accent); border:1px solid #155e6e; padding:2px 10px; border-radius:99px; font-size:.8rem; font-weight:700}
+  .tag.green{background:#0d2b20; color:var(--accent2); border-color:#166e4e}
+  .muted{color:var(--muted)} .small{font-size:.9rem}
+  /* Fortschrittsbalken */
+  .progress{height:10px; background:#1e293b; border-radius:99px; overflow:hidden; margin:12px 0 6px}
+  .progress i{display:block; height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between}
+  /* Buttons */
+  .btn{background:var(--accent); color:#06202a; border:0; padding:12px 18px; border-radius:12px; font-weight:800}
+  .btn:hover{filter:brightness(1.1)} .btn:disabled{opacity:.45; cursor:not-allowed}
+  .btn.ghost{background:transparent; color:var(--text); border:1px solid var(--border)}
+  .btn.green{background:var(--accent2); color:#052e1f}
+  .btn.danger{background:transparent; color:var(--danger); border:1px solid #5b2626}
+  /* Spickzettel & Praxis */
+  .spick{display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:12px; margin-top:12px}
+  .spick div{background:var(--card2); border:1px solid var(--border); border-left:4px solid var(--accent); padding:14px; border-radius:12px}
+  .spick div:nth-child(even){border-left-color:var(--accent2)}
+  .praxis{background:#101f1a; border:1px solid #166e4e; border-left:5px solid var(--accent2); border-radius:var(--radius); padding:18px}
+  /* Quiz */
+  .quiz-q{font-size:1.2rem; font-weight:800; margin:14px 0}
+  .opts{display:grid; gap:10px; margin:14px 0}
+  .opt{text-align:left; background:var(--card2); color:var(--text); border:1px solid var(--border); padding:14px; border-radius:12px; display:flex; gap:12px; align-items:center}
+  .opt .key{width:32px;height:32px;flex:0 0 32px;display:grid;place-items:center;border:1px solid var(--border);border-radius:8px;font-weight:900}
+  .opt.selected{border-color:var(--accent); background:#122a33}
+  .opt.correct{border-color:var(--accent2); background:#0d2b20} .opt.wrong{border-color:var(--danger); background:#331417}
+  .explain{border-radius:12px; padding:16px; margin:14px 0; display:none}
+  .explain.show{display:block} .explain.ok{background:#0d2b20;border:1px solid #166e4e} .explain.no{background:#2a1215;border:1px solid #7f2d2d}
+  /* Formulare */
+  label{display:block; font-weight:700; margin:12px 0 6px}
+  input,select{width:100%; background:#0b1220; color:var(--text); border:1px solid var(--border); border-radius:10px; padding:12px}
+  input:focus,select:focus{outline:2px solid var(--accent); outline-offset:1px}
+  .mono{font-family:ui-monospace,Consolas,monospace}
+  .result{background:#0b1220; border:1px solid var(--border); border-radius:12px; padding:16px; margin-top:14px; white-space:pre-line}
+  .pill{display:inline-block; padding:4px 10px; border-radius:99px; border:1px solid var(--border); margin:2px}
+  footer{text-align:center; color:var(--muted); padding:24px; border-top:1px solid var(--border); font-size:.9rem}
+  .hint{font-size:.85rem; color:var(--muted)}
+  kbd{background:#1e293b; border:1px solid var(--border); border-bottom-width:3px; padding:1px 7px; border-radius:6px; font-family:inherit}
+  @media(max-width:640px){ header{position:static} nav{position:static} .stat{min-width:80px; padding:6px 10px} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><span>FI</span> SYSTEMINTEGRATION <small>Umschulung IHK • Lernen ohne Fachchinesisch</small></div>
+  <div class="stats">
+    <div class="stat"><small>Level</small><b id="statLevel">1</b><div class="xpbar"><i id="xpFill" style="width:0%"></i></div></div>
+    <div class="stat"><small>XP</small><b id="statXP">0</b><span class="small muted" id="statXPNext">100 XP bis Lvl 2</span></div>
+    <div class="stat"><small>🔥 Streak</small><b id="statStreak">0</b><span class="small muted">Richtig in Folge</span></div>
+  </div>
+</header>
+
+<!-- Hauptnavigation -->
+<nav aria-label="Hauptnavigation">
+  <button class="active" data-view="dashboard">🏠 Dashboard</button>
+  <button data-view="topic" data-theme="hardware">1. Hardware</button>
+  <button data-view="topic" data-theme="os">2. Betriebssysteme</button>
+  <button data-view="topic" data-theme="netze">3. Netzwerke</button>
+  <button data-view="topic" data-theme="security">4. IT-Sicherheit</button>
+  <button data-view="topic" data-theme="datenbank">5. Datenbanken</button>
+  <button data-view="topic" data-theme="alltag">6. IT-Alltag</button>
+  <button data-view="minigame" class="green">🎮 Minispiele</button>
+  <button data-view="schnellcheck" class="green">⚡ Schnell-Check</button>
+</nav>
+
+<main>
+  <!-- ================= DASHBOARD ================= -->
+  <section id="view-dashboard" class="view active">
+    <h1>Willkommen, zukünftige Fachinformatiker:in!</h1>
+    <p class="lead">Hier lernst du die Grundlagen Schritt für Schritt – in Alltagssprache, mit Praxisbeispielen und Quizzes mit Erklärungen. <b>10 XP</b> pro richtiger Antwort, <b>🔥 Streak</b> bleibt, solange du richtig liegst. <kbd>1</kbd>–<kbd>4</kbd> wählen, <kbd>Enter</kbd> bestätigen.</p>
+
+    <div class="card" style="margin-bottom:18px">
+      <div class="row"><div><h3>🎯 Dein Gesamtfortschritt</h3><p class="muted small" id="overallText">Noch nichts gelernt – starte mit Thema 1!</p></div>
+      <div style="min-width:240px;flex:1;max-width:420px"><div class="progress"><i id="overallBar" style="width:0%"></i></div><span class="small muted" id="overallPct">0%</span></div></div>
+    </div>
+
+    <h2>Themen wählen</h2>
+    <div class="grid" id="topicCards"></div>
+
+    <h2>🎮 Minispiele & Training</h2>
+    <div class="grid">
+      <div class="card"><span class="icon">🔗</span><h3>Zuordnungstraining</h3><p class="muted small">Ports, OSI-Schichten oder Hardware zuordnen. Perfekt zum Merken.</p><br><button class="btn" onclick="openView('minigame','ports')">Starten →</button></div>
+      <div class="card"><span class="icon">🌐</span><h3>IPv4-Netz-Check</h3><p class="muted small">Netzwerk-, Broadcast- und Host-Bereich selbst berechnen.</p><br><button class="btn green" onclick="openView('minigame','ipv4')">Starten →</button></div>
+      <div class="card"><span class="icon">⚡</span><h3>Schnell-Check</h3><p class="muted small">Gemischte Fragen aus allen 6 Themen, ohne Zeitdruck.</p><br><button class="btn ghost" onclick="startSchnellCheck()">Gemischtes Quiz →</button></div>
+    </div>
+
+    <h2>💾 Fortschritt speichern</h2>
+    <div class="card row">
+      <div><h3>Export / Import (JSON)</h3><p class="muted small">Dein Fortschritt liegt lokal im Browser (localStorage). Exportiere ihn als Datei und importiere ihn auf einem anderen Gerät.</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ghost" onclick="exportJSON()">⬇️ Export</button>
+        <label class="btn ghost" style="text-align:center" for="importFile">⬆️ Import<input type="file" id="importFile" accept=".json,application/json" hidden onchange="importJSON(event)"></label>
+        <button class="btn danger" onclick="resetAll()">🗑️ Alles zurücksetzen</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= EIN THEMA (dynamisch) ================= -->
+  <section id="view-topic" class="view">
+    <button class="btn ghost" onclick="openView('dashboard')">← Zurück zum Dashboard</button>
+    <div class="row" style="margin-top:16px"><h1 id="topicTitle"></h1><span class="tag" id="topicTag"></span></div>
+    <p class="lead" id="topicIntro"></p>
+    <div class="card" style="margin-bottom:16px"><div class="row"><h3>📊 Fortschritt dieses Themas</h3><span id="topicProgressText" class="muted small"></span></div>
+      <div class="progress"><i id="topicProgressBar" style="width:0%"></i></div>
+      <button class="btn ghost small" onclick="resetTheme()">Fortschritt dieses Themas zurücksetzen</button></div>
+
+    <h2>📝 Spickzettel – in Alltagssprache</h2>
+    <div class="spick" id="spick"></div>
+
+    <h2>💼 Praxisbeispiel</h2>
+    <div class="praxis"><h3 id="praxisTitle"></h3><p id="praxisText"></p></div>
+
+    <h2>🧠 Quiz – <span id="quizThemeName"></span></h2>
+    <div class="card" id="quizBox"></div>
+  </section>
+
+  <!-- ================= MINISPIELE ================= -->
+  <section id="view-minigame" class="view">
+    <h1>🎮 Minispiele</h1><p class="lead">Zwei kleine Spiele für Zwischendurch. Richtig = XP und Streak +1.</p>
+    <div class="row" style="margin-bottom:16px">
+      <button class="btn" id="tabPorts" onclick="setMiniTab('ports')">🔌 Ports</button>
+      <button class="btn ghost" id="tabOSI" onclick="setMiniTab('osi')">📶 OSI-Schichten</button>
+      <button class="btn ghost" id="tabHW" onclick="setMiniTab('hardware')">🖥️ Hardware</button>
+      <button class="btn green" id="tabIP" onclick="setMiniTab('ipv4')">🌐 IPv4-Netz-Check</button>
+    </div>
+
+    <!-- Zuordnungsspiel -->
+    <div class="card" id="miniAssign">
+      <h2 id="assignTitle">🔌 Ports zuordnen</h2>
+      <p class="muted">Welcher Dienst gehört zu dieser Nummer / Schicht / Bauteil?</p>
+      <div class="row" style="margin-top:12px"><span class="pill">Punkte: <b id="assignScore">0</b></span><span class="pill">Runde: <b id="assignRound">–</b></span><span class="pill">Tipp: <kbd>1</kbd>–<kbd>4</kbd> + <kbd>Enter</kbd></span></div>
+      <div id="assignGame"><button class="btn" onclick="startAssign()">▶️ Spiel starten</button></div>
+    </div>
+
+    <!-- IPv4-Rechner + Check -->
+    <div class="card" id="miniIP" style="display:none;margin-top:16px">
+      <h2>🌐 IPv4-Rechner</h2>
+      <p class="muted">Gib eine IP-Adresse und ein CIDR-Netz ein. Die App berechnet Netzwerk-, Broadcast- und Host-Bereich.</p>
+      <div style="display:grid;grid-template-columns:1fr 140px auto;gap:10px;align-items:end">
+        <div><label>IP-Adresse</label><input id="ipInput" class="mono" value="192.168.1.10"></div>
+        <div><label>CIDR (z. B. 24)</label><input id="cidrInput" class="mono" type="number" min="0" max="32" value="24"></div>
+        <button class="btn" onclick="calcIP()">Berechnen</button>
+      </div>
+      <div id="ipResult" class="result">Ergebnis erscheint hier …</div>
+
+      <hr style="border:0;border-top:1px solid var(--border);margin:22px 0">
+      <h3>🎯 Netz- oder Host-Check</h3>
+      <p class="muted">Gehört die gezeigte IP zum Netzwerk? Antworte mit <b>Ja</b> oder <b>Nein</b>.</p>
+      <div class="row" style="margin:12px 0"><span class="pill">Punkte: <b id="ipScore">0</b></span><span class="pill">Netzwerk: <b class="mono" id="ipCheckNet">–</b></span><span class="pill">IP: <b class="mono" id="ipCheckIP">–</b></span></div>
+      <div id="ipCheckFeedback" class="muted"></div>
+      <div style="display:flex;gap:10px;margin-top:12px"><button class="btn green" onclick="answerIPCheck(true)">✅ Ja, gehört dazu</button><button class="btn ghost" onclick="answerIPCheck(false)">❌ Nein</button><button class="btn" onclick="newIPCheck()">🎲 Neue Aufgabe</button></div>
+    </div>
+  </section>
+
+  <!-- ================= SCHNELL-CHECK ================= -->
+  <section id="view-schnellcheck" class="view">
+    <h1>⚡ Schnell-Check</h1>
+    <p class="lead">Alle 36 Fragen gemischt – ohne Zeitdruck, aber mit Erklärung nach jeder Antwort. Ideal vor dem nächsten Lernblock.</p>
+    <div class="card" id="schnellBox"><h3>Bereit?</h3><p class="muted">Es werden alle Fragen aus den 6 Themen gemischt. Du bekommst XP und Streak wie im normalen Quiz.</p><br><button class="btn green" onclick="startSchnellCheck()">⚡ Schnell-Check starten</button></div>
+  </section>
+</main>
+
+<footer>Erstellt für Umschüler:innen zum Fachinformatiker/in für Systemintegration (IHK) • 100 % offline • Kein Tracking • Fortschritt nur lokal in deinem Browser</footer>
+
+<script>
+/* ============================================================
+   DATEN: 6 THEMEN × 6 FRAGEN
+   Format: q = Frage, o = 4 Optionen, c = Index richtig, e = Erklärung
+============================================================ */
+const THEMEN = [
+{ id:"hardware", nr:1, icon:"🖥️", title:"Hardware & PC-Aufbau", tag:"Bauteile verstehen",
+  intro:"Was steckt im Gehäuse und was macht es? Du lernst die wichtigsten Bauteile, damit du später Systeme aufbauen, erweitern und Fehler eingrenzen kannst.",
+  spick:["<b>CPU (Prozessor)</b> – Das Gehirn: rechnet alles aus, was der PC tut.","<b>RAM</b> – Kurzzeitgedächtnis: schnell, aber nach dem Ausschalten leer.","<b>Mainboard</b> – Die Platine, die alle Bauteile miteinander verbindet.","<b>SSD</b> – Schnelle Festplatte ohne bewegliche Teile. <b>HDD</b> – Klassisch mit Scheiben, langsamer, oft günstiger.","<b>Netzteil (PSU)</b> – Versorgt alles mit Strom. Zu schwach = PC startet nicht zuverlässig.","<b>GPU</b> – Grafikkarte für Bilder, Spiele und Videos."],
+  praxis:{t:"💼 Praxis: „Der PC wird immer langsamer“", x:"Ein Büro-PC startet in 4 Minuten. Prüfen: Es ist noch eine alte HDD drin und nur 4 GB RAM. Lösung: SSD einbauen + RAM auf 16 GB aufrüsten. Ergebnis: Start in unter 30 Sekunden. Lehre: Oft hilft ein kleines Bauteil mehr als ein neuer PC."},
+  questions:[
+    {q:"Was ist die Hauptaufgabe der CPU?", o:["Bilder auf den Bildschirm bringen","Daten dauerhaft speichern","Rechenaufgaben ausführen","Strom erzeugen"], c:2, e:"Die CPU führt Anweisungen aus – also die eigentliche Arbeit. Grafik macht die GPU, speichern SSD/HDD."},
+    {q:"Was passiert mit den Daten im RAM, wenn der PC aus ist?", o:["Sie bleiben erhalten","Sie werden gelöscht","Sie wandern automatisch auf die SSD","Sie werden verschlüsselt"], c:1, e:"RAM ist flüchtig. Nur dauerhafte Speicherung auf SSD/HDD überlebt das Ausschalten."},
+    {q:"Was ist der größte Vorteil einer SSD gegenüber einer HDD?", o:["Sie ist immer größer","Sie ist viel schneller und leiser","Sie braucht kein Mainboard","Sie speichert unendlich viel"], c:1, e:"SSD hat keine beweglichen Teile → schneller, leiser, weniger anfällig."},
+    {q:"Wozu dient das Mainboard?", o:["Zum Abspielen von Musik","Als Verbindungs-Platine für CPU, RAM, Speicher","Als Lüfter","Als Ersatz für das Netzteil"], c:1, e:"Alle Bauteile stecken auf/ an das Mainboard und tauschen dort Daten aus."},
+    {q:"Der PC startet nicht und piept. Was prüfst du zuerst?", o:["Die Tastatur-Farbe","Stromversorgung & RAM-Sitz","Den Drucker","Das WLAN-Passwort"], c:1, e:"Häufige Ursachen: Netzteil defekt oder RAM-Modul nicht richtig gesteckt. Beides schnell zu prüfen."},
+    {q:"Wann lohnt sich eine eigene Grafikkarte (GPU)?", o:["Für Textverarbeitung","Für Spiele, Video- und 3D-Arbeit","Für E-Mails","Nie"], c:1, e:"Die GPU berechnet Grafiken. Für Office reicht oft die Grafik im Prozessor."}
+  ]},
+{ id:"os", nr:2, icon:"🪟", title:"Betriebssysteme", tag:"Windows & Linux",
+  intro:"Das Betriebssystem ist die Steuerung zwischen Mensch, Programmen und Hardware. Du lernst Windows und Linux-Grundlagen, Dateien, Benutzer und Rechte.",
+  spick:["<b>Windows</b> – Standard in vielen Büros, grafisch, Explorer für Dateien.","<b>Linux</b> – kostenlos, sehr verbreitet auf Servern; Konsole/Terminal wichtig.","<b>Dateipfad</b> – Weg zur Datei, z. B. <span class='mono'>C:\\Users\\Anna\\Dokumente</span> oder <span class='mono'>/home/anna/</span>.","<b>Benutzerkonto</b> – Persönlicher Bereich + eigene Rechte.","<b>Administrator</b> – Darf Einstellungen ändern und Programme installieren.","<b>Rechte</b> – Lesen, Schreiben, Ausführen. Weniger Rechte = sicherer."],
+  praxis:{t:"💼 Praxis: „Ich kann die Datei nicht speichern“", x:"Ein Kollege meldet sich mit einem Standardkonto an und darf in einem Ordner nicht schreiben. Lösung: Ordnerrechte prüfen, Datei im eigenen Bereich speichern oder Admin-Konto verwenden. Lehre: Viele „Fehler“ sind eigentlich Berechtigungen."},
+  questions:[
+    {q:"Was ist ein Dateipfad?", o:["Ein Passwort für Dateien","Der genaue Weg zu einer Datei im System","Ein Virenscanner","Eine Art von Ordner"], c:1, e:"Der Pfad zeigt Schritt für Schritt den Speicherort, z. B. C:\\Users\\Anna\\Dokumente\\bericht.docx."},
+    {q:"Was darf ein Standard-Benutzer normalerweise NICHT?", o:["Eigene Dateien öffnen","Systemeinstellungen ändern","Surfen","Programme starten"], c:1, e:"Systemänderungen gehören zum Administrator, damit das System stabil bleibt."},
+    {q:"Welcher Linux-Befehl listet Dateien im aktuellen Ordner auf?", o:["ls","ipconfig","defrag","format"], c:0, e:"ls = list. ipconfig ist Windows, defrag und format sind Windows-Werkzeuge."},
+    {q:"Was zeigt der Windows-Explorer hauptsächlich?", o:["CPU-Temperatur","Dateien und Ordner","Internetseiten","Passwörter"], c:1, e:"Der Explorer ist die grafische Datei-Verwaltung unter Windows."},
+    {q:"Linux-Standardordner für persönliche Dateien ist …", o:["C:\\Users","/home/benutzer","D:\\Dateien","/windows"], c:1, e:"Linux nutzt Schrägstrich und /home für Benutzerdaten. Windows nutzt Backslash und C:\\Users."},
+    {q:"Warum gibt es unterschiedliche Benutzerkonten?", o:["Nur für die Optik","Für Trennung von Daten, Einstellungen und Rechten","Damit der PC langsamer wird","Für mehr Viren"], c:1, e:"Jede Person hat eigene Dateien, Einstellungen und ein passendes Berechtigungsniveau."}
+  ]},
+{ id:"netze", nr:3, icon:"🌐", title:"Netzwerke", tag:"IPv4, DNS, DHCP",
+  intro:"Netzwerke verbinden Geräte – damit sie miteinander und mit dem Internet kommunizieren. Du lernst IP-Adressen, Router/Switch und die Dienste DNS & DHCP.",
+  spick:["<b>IP-Adresse</b> – Die „Hausnummer“ eines Geräts, z. B. 192.168.1.10.","<b>Router</b> – Verbindet Netzwerke (z. B. dein LAN mit dem Internet) und verteilt oft IP-Adressen.","<b>Switch</b> – Verbindet Geräte innerhalb eines Netzwerks, leise und schnell.","<b>DNS</b> – Telefonbuch des Internets: www.google.de → IP-Adresse.","<b>DHCP</b> – Vergibt automatisch IP-Adressen an neue Geräte.","<b>Subnetting</b> – Netzwerk in kleinere Bereiche teilen, z. B. /24 = 254 nutzbare Hosts."],
+  praxis:{t:"💼 Praxis: „Internet geht nicht“", x:"Ein neuer Laptop bekommt keine Verbindung. DHCP-Server vergibt keine Adresse (IP 169.254.x.x). Prüfen: Kabel/WLAN, DHCP läuft? Router neu starten, dann wird wieder eine gültige Adresse aus 192.168.1.0/24 vergeben. Lehre: Erst IP prüfen, dann weiter suchen."},
+  questions:[
+    {q:"Was ist eine IPv4-Adresse?", o:["Ein Passwort","Eine logische Adresse eines Geräts im Netzwerk","Eine Art Kabel","Ein Browser"], c:1, e:"IPv4 besteht aus vier Zahlenblöcken, z. B. 192.168.0.25, und identifiziert ein Gerät im Netzwerk."},
+    {q:"Was macht ein Switch?", o:["Leitet ins Internet","Verbindet Geräte im selben Netzwerk","Übersetzt Domainnamen","Speichert Dateien"], c:1, e:"Der Switch verteilt Daten gezielt an Geräte im LAN. Zum Internet braucht es einen Router."},
+    {q:"Wozu dient DNS?", o:["Zum Virenschutz","Zum Übersetzen von Namen in IP-Adressen","Zum Drucken","Zum Speichern von Passwörtern"], c:1, e:"Du tippst einen Namen, DNS liefert die passende IP-Adresse."},
+    {q:"Was vergibt DHCP automatisch?", o:["Antiviren-Updates","IP-Adressen an Geräte","Domainnamen","Passwörter"], c:1, e:"DHCP spart manuelle Vergabe – jedes neue Gerät bekommt eine freie Adresse aus dem Bereich."},
+    {q:"Wie viele nutzbare Hosts hat ein /24-Netz (z. B. 192.168.1.0/24)?", o:["24","32","254","65.536"], c:2, e:"Bei /24 bleiben 8 Bit für Hosts: 2⁸ − 2 = 254 (Netzwerk- und Broadcast-Adresse abgezogen)."},
+    {q:"Auf welcher OSI-Schicht arbeitet IP?", o:["Schicht 1 – Physikalisch","Schicht 2 – Sicherung","Schicht 3 – Netzwerk","Schicht 7 – Anwendung"], c:2, e:"IP ist Schicht 3 (Netzwerk). HTTP ist Schicht 7, Kabel sind Schicht 1."}
+  ]},
+{ id:"security", nr:4, icon:"🔒", title:"IT-Sicherheit", tag:"MFA, Backup, Phishing",
+  intro:"Sicherheit schützt Daten, Geräte und Vertrauen. Du lernst starke Passwörter, MFA, Backups, Firewalls und erkennst Phishing.",
+  spick:["<b>Starkes Passwort</b> – Lang, einzigartig, z. B. Passphrase aus Wörtern.","<b>MFA (2-Faktor)</b> – Passwort + Code aus App oder Schlüssel. Deutlich sicherer.","<b>Phishing</b> – Betrügerische E-Mails, die täuschend echt aussehen und Daten stehlen.","<b>Backup</b> – Kopie deiner Daten. Regel 3-2-1: 3 Kopien, 2 Medien, 1 offline.","<b>Firewall</b> – Türsteher für Netzwerkverbindungen, lässt nur Erlaubtes durch.","<b>Verschlüsselung</b> – Daten werden unlesbar, nur mit Schlüssel wieder lesbar (z. B. HTTPS)."],
+  praxis:{t:"💼 Praxis: „Verdächtige E-Mail“", x:"Eine E-Mail „Ihr Konto wird gesperrt!“ drängt zu sofortigem Klick. Absender und Link sind verdächtig. Richtig: Nicht klicken, IT melden, Phishing-Ordner nutzen. Lehre: Echte Firmen drohen selten per Mail mit sofortiger Sperrung."},
+  questions:[
+    {q:"Welches Passwort ist am sichersten?", o:["12345678","anna1990","!K0tz-Hund!Baum#42","Passwort1"], c:2, e:"Lang, einzigartig und mit Symbolen/Ziffern ist deutlich schwerer zu knacken als kurze, bekannte Kombinationen."},
+    {q:"Was bedeutet MFA?", o:["Mehrfache Festplatte","Multi-Faktor-Authentifizierung","Microsoft Firewall App","Mehrere Passwörter pro Tag"], c:1, e:"MFA prüft zwei Faktoren, z. B. Passwort + einmaliger Code aus einer App."},
+    {q:"Was ist Phishing?", o:["Eine Art Backup","Betrug per gefälschten Nachrichten zum Datenklau","Ein Virenscanner","Ein Netzwerkkabel"], c:1, e:"Phishing täuscht Vertrauen vor, um Passwörter oder Geld zu stehlen."},
+    {q:"Was bedeutet die Backup-Regel 3-2-1?", o:["3 PCs, 2 Monitore, 1 Schreibtisch","3 Kopien, 2 verschiedene Medien, 1 offline","3 Passwörter, 2 Geräte, 1 Cloud","3 Fehler, 2 Warnungen, 1 Neustart"], c:1, e:"So bleibt mindestens eine Kopie sicher, auch wenn ein Medium kaputt oder ein Rechner infiziert ist."},
+    {q:"Was macht eine Firewall?", o:["Löscht alle Viren","Kontrolliert und filtert Netzwerkverkehr","Sichert automatisch alle Daten","Erstellt Passwörter"], c:1, e:"Sie lässt nur erlaubten Verkehr durch und blockiert den Rest – wie ein Türsteher."},
+    {q:"Woran erkennst du eine verschlüsselte Verbindung im Browser?", o:["An der blauen Schrift","An Schloss-Symbol und https://","An einem Pop-up","Gar nicht"], c:1, e:"https:// und Schloss bedeuten: Daten werden verschlüsselt übertragen."}
+  ]},
+{ id:"datenbank", nr:5, icon:"🗄️", title:"Datenbanken & SQL", tag:"Tabellen, SELECT, JOIN",
+  intro:"Datenbanken ordnen Informationen strukturiert. Du lernst Tabellen, Schlüssel und die wichtigsten SQL-Befehle zum Abfragen.",
+  spick:["<b>Tabelle</b> – Zeilen (Datensätze) und Spalten (Attribute, z. B. Name, Alter).","<b>Primärschlüssel</b> – Eindeutige ID für jede Zeile, z. B. Kundennummer.","<b>Fremdschlüssel</b> – Verweis auf einen Primärschlüssel in einer anderen Tabelle.","<b>SELECT</b> – Daten abfragen, z. B. <span class='mono'>SELECT name FROM kunde;</span>","<b>WHERE</b> – Nur bestimmte Zeilen, z. B. <span class='mono'>WHERE alter &gt; 18</span>.","<b>JOIN</b> – Zwei Tabellen über einen Schlüssel verbinden."],
+  praxis:{t:"💼 Praxis: Kundenliste filtern", x:"Die Firma will alle aktiven Kunden aus Berlin sehen. SQL: <span class='mono'>SELECT name, stadt FROM kunde WHERE stadt='Berlin' AND aktiv=1;</span> – Statt stundenlang zu blättern, liefert die Abfrage in Sekunden das Ergebnis."},
+  questions:[
+    {q:"Was ist ein Primärschlüssel?", o:["Ein Passwort der Datenbank","Ein eindeutiger Schlüssel, der jede Zeile identifiziert","Eine Art von Backup","Ein Fremdes Gerät"], c:1, e:"Jede Zeile hat genau einen Primärschlüssel – z. B. eine Kundennummer, die es nur einmal gibt."},
+    {q:"Was ist ein Fremdschlüssel?", o:["Ein Schlüssel zu einem Tresor","Ein Verweis auf einen Primärschlüssel in einer anderen Tabelle","Ein Passwort für Admins","Ein SQL-Befehl"], c:1, e:"So bleiben Tabellen verbunden: Bestellung.kunde_id verweist auf kunde.kunde_id."},
+    {q:"Welcher SQL-Befehl liest Daten aus?", o:["INSERT","SELECT","DELETE","UPDATE"], c:1, e:"SELECT wählt Daten aus. INSERT fügt ein, UPDATE ändert, DELETE löscht."},
+    {q:"Wozu dient WHERE in einer Abfrage?", o:["Zum Löschen von Tabellen","Zum Filtern von Zeilen nach Bedingungen","Zum Verbinden von Servern","Zum Erstellen von Benutzern"], c:1, e:"WHERE grenzt das Ergebnis ein, z. B. nur Kunden über 18 Jahre."},
+    {q:"Was macht ein JOIN?", o:["Erstellt ein Backup","Verbindet zwei Tabellen über einen Schlüssel","Löscht doppelte Daten","Verschlüsselt Daten"], c:1, e:"JOIN führt Zeilen aus zwei Tabellen zusammen, wenn die Schlüssel übereinstimmen."},
+    {q:"In einer Tabelle steht eine Zeile für …", o:["Eine Spalte","Einen einzelnen Datensatz, z. B. einen Kunden","Ein ganzes Unternehmen","Eine Datenbank"], c:1, e:"Jede Zeile = ein Datensatz, jede Spalte = ein Merkmal wie Name oder E-Mail."}
+  ]},
+{ id:"alltag", nr:6, icon:"🏢", title:"IT-Alltag & Wirtschaft", tag:"Tickets, Kalkulation, DSGVO",
+  intro:"IT ist auch Kommunikation und Wirtschaft. Du lernst Tickets, Support, Angebote und Datenschutz-Grundlagen für die IHK-Prüfung und den Alltag.",
+  spick:["<b>Ticket</b> – Schriftlicher Fall im System: Problem, Status, Verlauf. Alles dokumentieren!","<b>SLA</b> – Service-Level-Agreement: Zusagen zu Reaktions- und Lösungszeiten.","<b>Kalkulation</b> – Preis = Kosten + Stundensatz + Gewinn. Transparent anbieten.","<b>DSGVO</b> – Datenschutz in der EU: Daten nur mit Rechtmäßigkeit und Zweckbindung nutzen.","<b>Eskalation</b> – Fall an erfahrenere Person weitergeben, wenn du nicht weiterkommst.","<b>Kommunikation</b> – Verständlich, freundlich, Status dem Kunden melden."],
+  praxis:{t:"💼 Praxis: Angebot für 10 PCs", x:"Kunde braucht 10 neue PCs. Angebot: Hardware + Einrichten (Stundensatz × Stunden) + Lizenz + MwSt. plus schriftliche Annahmefrist. Lehre: Ohne saubere Kalkulation machst du Verluste – und ohne Schriftform gibt es Streit."},
+  questions:[
+    {q:"Wozu dient ein Ticket im Support?", o:["Zum Spielen in der Pause","Zur strukturierten Erfassung und Nachverfolgung von Fällen","Als Passwort-Manager","Zum Drucken von Rechnungen"], c:1, e:"Tickets sorgen dafür, dass kein Fall verloren geht und alles dokumentiert ist."},
+    {q:"Was regelt die DSGVO?", o:["Den Stromverbrauch von PCs","Den Schutz personenbezogener Daten in der EU","Die Geschwindigkeit von WLAN","Preise für Software"], c:1, e:"Die DSGVO schützt personenbezogene Daten – z. B. Namen und E-Mails – und regelt deren Nutzung."},
+    {q:"Ein Stundensatz von 85 €, Arbeit dauert 4 Stunden. Was kostet das (ohne MwSt.)?", o:["85 €","340 €","170 €","425 €"], c:1, e:"85 × 4 = 340 €. Dazu kommen ggf. Material und MwSt."},
+    {q:"Was bedeutet eine Eskalation?", o:["Ein Virus im System","Weiterleitung an eine erfahrenere Instanz","Neustart des Servers","Löschung eines Tickets"], c:1, e:"Wenn du nicht weiterkommst, eskalierst du höflich und mit allen Infos an die nächste Ebene."},
+    {q:"Was steht typischerweise in einem SLA?", o:["Nur der Preis","Zusagen zu Reaktions- und Lösungszeiten","Nur die Firmenadresse","Das Passwort des Admins"], c:1, e:"SLA definiert, wie schnell reagiert und gelöst werden muss – und was passiert, wenn nicht."},
+    {q:"Warum dokumentierst du Support-Schritte im Ticket?", o:["Weil es aussieht gut","Für Nachvollziehbarkeit, Übergaben und Qualität","Damit der Kunde es liest","Gar nicht nötig"], c:1, e:"Gute Doku hilft Kollegen bei der Übergabe und beweist, was gemacht wurde."}
+  ]}
+];
+
+/* ============ STATE / localStorage ============ */
+const KEY = "fi_systemintegration_v1";
+let state = loadState();
+function loadState(){ try{ return JSON.parse(localStorage.getItem(KEY)) || freshState(); }catch(e){ return freshState(); } }
+function freshState(){ return { xp:0, streak:0, best:{}, mini:{ports:0,osi:0,hardware:0,ipv4:0} }; }
+function saveState(){ localStorage.setItem(KEY, JSON.stringify(state)); updateHUD(); }
+function getTheme(id){ return THEMEN.find(t=>t.id===id); }
+function levelFromXP(xp){ return Math.floor(xp/100)+1; }
+
+/* ============ HUD ============ */
+function updateHUD(){
+  const lvl = levelFromXP(state.xp);
+  document.getElementById('statLevel').textContent = lvl;
+  document.getElementById('statXP').textContent = state.xp;
+  document.getElementById('statStreak').textContent = state.streak;
+  document.getElementById('xpFill').style.width = (state.xp % 100) + "%";
+  document.getElementById('statXPNext').textContent = `${100-(state.xp%100)} XP bis Lvl ${lvl+1}`;
+  // Dashboard gesamt
+  const totalBest = Object.values(state.best).reduce((a,b)=>a+b,0);
+  const pct = Math.round(totalBest/(THEMEN.length*6)*100);
+  document.getElementById('overallBar').style.width = pct+"%";
+  document.getElementById('overallPct').textContent = pct+"%";
+  document.getElementById('overallText').textContent = totalBest===0 ? "Noch nichts gelernt – starte mit Thema 1!" : `${totalBest} von ${THEMEN.length*6} möglichen Punkten erreicht. Weiter so!`;
+  renderTopicCards();
+}
+function awardXP(n, correct){
+  state.xp += n;
+  state.streak = correct ? state.streak+1 : 0;
+  saveState();
+}
+
+/* ============ NAVIGATION ============ */
+function openView(view, themeId){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b.dataset.view===view && (!themeId || b.dataset.theme===themeId)));
+  document.getElementById('view-'+view).classList.add('active');
+  if(view==='topic' && themeId) renderTopic(themeId);
+  if(view==='minigame' && themeId) setMiniTab(themeId);
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>openView(b.dataset.view, b.dataset.theme)));
+
+/* ============ DASHBOARD-KARTEN ============ */
+function renderTopicCards(){
+  const wrap = document.getElementById('topicCards');
+  wrap.innerHTML = THEMEN.map(t=>{
+    const best = state.best[t.id]||0, pct = Math.round(best/t.questions.length*100);
+    return `<div class="card"><span class="icon">${t.icon}</span> <span class="tag">${t.tag}</span>
+      <h3 style="margin-top:10px">${t.nr}. ${t.title}</h3><p class="muted small">${t.questions.length} Fragen • Spickzettel • Praxisbeispiel</p>
+      <div class="progress"><i style="width:${pct}%"></i></div><p class="small muted">${best}/${t.questions.length} Punkte • ${pct}%</p>
+      <br><button class="btn" onclick="openView('topic','${t.id}')">Thema lernen →</button></div>`;
+  }).join('');
+}
+
+/* ============ THEMA + QUIZ ============ */
+let quiz = null; // {theme, idx, score, selected, locked}
+function renderTopic(id){
+  const t = getTheme(id); if(!t) return;
+  document.getElementById('topicTitle').textContent = `${t.icon} ${t.nr}. ${t.title}`;
+  document.getElementById('topicTag').textContent = t.tag;
+  document.getElementById('topicIntro').textContent = t.intro;
+  document.getElementById('quizThemeName').textContent = t.title;
+  document.getElementById('spick').innerHTML = t.spick.map(s=>`<div>${s}</div>`).join('');
+  document.getElementById('praxisTitle').textContent = t.praxis.t;
+  document.getElementById('praxisText').textContent = t.praxis.x;
+  const best = state.best[id]||0;
+  document.getElementById('topicProgressBar').style.width = Math.round(best/t.questions.length*100)+"%";
+  document.getElementById('topicProgressText').textContent = `Bester Score: ${best}/${t.questions.length}`;
+  quiz = null;
+  document.getElementById('quizBox').innerHTML = `<h3>🧠 Bereit?</h3><p class="muted">${t.questions.length} Fragen mit Erklärung nach jeder Antwort. Richtig = 10 XP, Falsch = Streak zurück auf 0.</p><p class="hint" style="margin-top:8px">Tastatur: <kbd>1</kbd>–<kbd>4</kbd> auswählen, <kbd>Enter</kbd> bestätigen.</p><br><button class="btn" onclick="startQuiz('${id}')">▶️ Quiz starten</button>`;
+}
+function startQuiz(id){ quiz = {theme:getTheme(id), idx:0, score:0, selected:-1, locked:false}; renderQuestion(); }
+function renderQuestion(){
+  const q = quiz.theme.questions[quiz.idx];
+  document.getElementById('quizBox').innerHTML = `
+    <div class="row"><span class="pill">Frage ${quiz.idx+1} / ${quiz.theme.questions.length}</span><span class="pill">Punkte: ${quiz.score}</span><span class="pill">🔥 Streak: ${state.streak}</span></div>
+    <div class="quiz-q">${q.q}</div>
+    <div class="opts">${q.o.map((o,i)=>`<button class="opt" data-i="${i}" onclick="selectOpt(${i},this)"><span class="key">${i+1}</span><span>${o}</span></button>`).join('')}</div>
+    <div class="explain" id="explain"></div>
+    <div style="display:flex;gap:10px"><button class="btn" id="confirmBtn" disabled onclick="checkAnswer()">Antwort prüfen</button><button class="btn ghost" onclick="renderTopic('${quiz.theme.id}')">Abbrechen</button></div>`;
+}
+function selectOpt(i, el){
+  if(!quiz || quiz.locked) return;
+  quiz.selected = i;
+  document.querySelectorAll('.opt').forEach(o=>o.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('confirmBtn').disabled = false;
+}
+function checkAnswer(){
+  if(!quiz || quiz.locked || quiz.selected<0) return;
+  quiz.locked = true;
+  const q = quiz.theme.questions[quiz.idx];
+  const ok = quiz.selected === q.c;
+  document.querySelectorAll('.opt').forEach((el,i)=>{
+    el.disabled = true;
+    if(i===q.c) el.classList.add('correct');
+    if(i===quiz.selected && !ok) el.classList.add('wrong');
+  });
+  const ex = document.getElementById('explain');
+  ex.className = 'explain show ' + (ok?'ok':'no');
+  ex.innerHTML = `<b>${ok?'✅ Richtig! +10 XP':'❌ Leider falsch.'}</b><br>${q.e}`;
+  if(ok) quiz.score++;
+  awardXP(ok?10:0, ok);
+  document.getElementById('confirmBtn').textContent = quiz.idx+1<quiz.theme.questions.length ? 'Weiter →' : 'Ergebnis sehen →';
+  document.getElementById('confirmBtn').disabled = false;
+  document.getElementById('confirmBtn').onclick = nextQuestion;
+}
+function nextQuestion(){
+  quiz.idx++; quiz.selected=-1; quiz.locked=false;
+  if(quiz.idx < quiz.theme.questions.length){ renderQuestion(); return; }
+  // Quiz beendet: besten Score speichern
+  const prev = state.best[quiz.theme.id]||0;
+  if(quiz.score>prev){ state.best[quiz.theme.id]=quiz.score; saveState(); }
+  document.getElementById('quizBox').innerHTML = `<h2>${quiz.score>=5?'🏆 Super!':quiz.score>=3?'👍 Gut gemacht!':'💪 Weiter üben!'}</h2>
+    <p class="muted">Du hast <b>${quiz.score} von ${quiz.theme.questions.length}</b> richtig. Bester Score: <b>${state.best[quiz.theme.id]||0}</b></p>
+    <div class="progress"><i style="width:${Math.round(quiz.score/quiz.theme.questions.length*100)}%"></i></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn" onclick="startQuiz('${quiz.theme.id}')">🔁 Noch einmal</button><button class="btn ghost" onclick="openView('dashboard')">Zum Dashboard</button><button class="btn green" onclick="startSchnellCheck()">⚡ Schnell-Check</button></div>`;
+  // HUD-Text im Thema aktualisieren
+  const t=quiz.theme; document.getElementById('topicProgressBar').style.width=Math.round((state.best[t.id]||0)/t.questions.length*100)+"%";
+  document.getElementById('topicProgressText').textContent=`Bester Score: ${state.best[t.id]||0}/${t.questions.length}`;
+}
+function resetTheme(){ if(!confirm("Fortschritt dieses Themas wirklich löschen?")) return; const t=quiz?.theme; if(!t) return; delete state.best[t.id]; saveState(); renderTopic(t.id); }
+
+/* ============ SCHNELL-CHECK ============ */
+let schnell = null;
+function startSchnellCheck(){
+  openView('schnellcheck');
+  const pool = THEMEN.flatMap(t=>t.questions.map(q=>({...q, theme:t.title, icon:t.icon})));
+  shuffle(pool);
+  schnell = {pool, idx:0, score:0, selected:-1, locked:false};
+  renderSchnell();
+}
+function renderSchnell(){
+  const q = schnell.pool[schnell.idx];
+  document.getElementById('schnellBox').innerHTML = `
+    <div class="row"><span class="pill">${q.icon} ${q.theme}</span><span class="pill">Frage ${schnell.idx+1} / ${schnell.pool.length}</span><span class="pill">Punkte: ${schnell.score}</span></div>
+    <div class="quiz-q">${q.q}</div>
+    <div class="opts">${q.o.map((o,i)=>`<button class="opt" data-i="${i}" onclick="schnellSelect(${i},this)"><span class="key">${i+1}</span><span>${o}</span></button>`).join('')}</div>
+    <div class="explain" id="schnellExplain"></div>
+    <button class="btn green" id="schnellBtn" disabled onclick="schnellCheck()">Antwort prüfen</button>`;
+}
+function schnellSelect(i,el){ if(!schnell||schnell.locked) return; schnell.selected=i; document.querySelectorAll('.opt').forEach(o=>o.classList.remove('selected')); el.classList.add('selected'); document.getElementById('schnellBtn').disabled=false; }
+function schnellCheck(){
+  if(!schnell||schnell.locked||schnell.selected<0) return;
+  schnell.locked=true; const q=schnell.pool[schnell.idx]; const ok=schnell.selected===q.c;
+  document.querySelectorAll('.opt').forEach((el,i)=>{ el.disabled=true; if(i===q.c) el.classList.add('correct'); if(i===schnell.selected&&!ok) el.classList.add('wrong'); });
+  const ex=document.getElementById('schnellExplain'); ex.className='explain show '+(ok?'ok':'no'); ex.innerHTML=`<b>${ok?'✅ Richtig! +10 XP':'❌ Leider falsch.'}</b><br>${q.e}`;
+  if(ok) schnell.score++; awardXP(ok?10:0, ok);
+  const btn=document.getElementById('schnellBtn'); btn.disabled=false; btn.textContent = schnell.idx+1<schnell.pool.length?'Weiter →':'Ergebnis →';
+  btn.onclick=schnellNext;
+}
+function schnellNext(){
+  schnell.idx++; schnell.selected=-1; schnell.locked=false;
+  if(schnell.idx<schnell.pool.length) return renderSchnell();
+  const pct=Math.round(schnell.score/schnell.pool.length*100);
+  document.getElementById('schnellBox').innerHTML=`<h2>${pct>=70?'🏆 Starker Schnell-Check!':pct>=40?'👍 Solider Stand!':'💪 Üben lohnt sich!'}</h2><p class="muted">Du hast <b>${schnell.score} von ${schnell.pool.length}</b> richtig (${pct}%).</p><div class="progress"><i style="width:${pct}%"></i></div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn green" onclick="startSchnellCheck()">🔁 Neu mischen</button><button class="btn ghost" onclick="openView('dashboard')">Zum Dashboard</button></div>`;
+}
+
+/* ============ MINISPIEL 1: ZUORDNUNG ============ */
+const ASSIGN_SETS = {
+  ports:{title:"🔌 Ports zuordnen", data:[["Port 80","HTTP (Web, unverschlüsselt)"],["Port 443","HTTPS (Web, verschlüsselt)"],["Port 22","SSH (sicherer Fernzugriff)"],["Port 53","DNS (Namen → IP)"],["Port 3389","RDP (Windows-Fernwartung)"],["Port 3306","MySQL (Datenbank)"],["Port 21","FTP (Dateitransfer)"],["Port 25","SMTP (E-Mail versenden)"]]},
+  osi:{title:"📶 OSI-Schichten zuordnen", data:[["Schicht 1 – Physikalisch","Kabel, Signale, Stecker"],["Schicht 2 – Sicherung","Switch, MAC-Adressen"],["Schicht 3 – Netzwerk","IP-Adressen, Router"],["Schicht 4 – Transport","TCP / UDP"],["Schicht 5 – Sitzung","Sitzungen aufbauen"],["Schicht 6 – Darstellung","Datenformate, Verschlüsselung"],["Schicht 7 – Anwendung","HTTP, E-Mail, Browser"]]},
+  hardware:{title:"🖥️ Hardware zuordnen", data:[["CPU","Rechenzentrum des PCs"],["RAM","Kurzzeitgedächtnis, flüchtig"],["Mainboard","Verbindungsplatine"],["SSD","Schnelle Festplatte"],["HDD","Klassische Festplatte"],["Netzteil","Versorgt alles mit Strom"],["GPU","Grafikkarte für Bilder & Spiele"]]}
+};
+let assign=null, assignMode='ports';
+function setMiniTab(tab){
+  ['ports','osi','hardware','ipv4'].forEach(k=>{
+    const el=document.getElementById('tab'+k.charAt(0).toUpperCase()+k.slice(1));
+    if(el) el.className = (k===tab)?'btn':'btn ghost';
+  });
+  document.getElementById('miniAssign').style.display = tab==='ipv4'?'none':'block';
+  document.getElementById('miniIP').style.display = tab==='ipv4'?'block':'none';
+  if(tab!=='ipv4'){ assignMode=tab; document.getElementById('assignTitle').textContent=ASSIGN_SETS[tab].title; assign=null; document.getElementById('assignScore').textContent=0; document.getElementById('assignRound').textContent='–'; document.getElementById('assignGame').innerHTML=`<button class="btn" onclick="startAssign()">▶️ Spiel starten</button>`; }
+  else newIPCheck();
+}
+function startAssign(){
+  const pool=[...ASSIGN_SETS[assignMode].data]; shuffle(pool);
+  assign={pool, idx:0, score:0, locked:false}; renderAssign();
+}
+function renderAssign(){
+  const [term, answer] = assign.pool[assign.idx];
+  const distract = shuffle(ASSIGN_SETS[assignMode].data.filter(d=>d[1]!==answer)).slice(0,3).map(d=>d[1]);
+  const opts = shuffle([answer, ...distract]);
+  document.getElementById('assignRound').textContent=`${assign.idx+1}/${assign.pool.length}`;
+  document.getElementById('assignGame').innerHTML=`
+    <p style="font-size:1.25rem;font-weight:800;margin:12px 0">${term}</p>
+    <p class="muted">Was gehört dazu?</p>
+    <div class="opts">${opts.map((o,i)=>`<button class="opt" onclick="answerAssign('${o.replace(/'/g,"\\'")}',this)"><span class="key">${i+1}</span><span>${o}</span></button>`).join('')}</div>
+    <div class="explain" id="assignExplain"></div>
+    <button class="btn" id="assignNext" style="display:none" onclick="nextAssign()">Weiter →</button>`;
+}
+function answerAssign(choice, el){
+  if(!assign||assign.locked) return; assign.locked=true;
+  const correctAnswer = assign.pool[assign.idx][1]; const ok = choice===correctAnswer;
+  document.querySelectorAll('#assignGame .opt').forEach(b=>{ b.disabled=true; if(b.textContent.includes(correctAnswer)) b.classList.add('correct'); else if(b===el&&!ok) b.classList.add('wrong'); });
+  const ex=document.getElementById('assignExplain'); ex.className='explain show '+(ok?'ok':'no'); ex.textContent = ok?`✅ Richtig! +5 XP – ${correctAnswer}`:`❌ Falsch. Richtig wäre: ${correctAnswer}`;
+  if(ok){ assign.score++; document.getElementById('assignScore').textContent=assign.score; awardXP(5,true);} else awardXP(0,false);
+  document.getElementById('assignNext').style.display='inline-block';
+}
+function nextAssign(){ assign.idx++; assign.locked=false; if(assign.idx<assign.pool.length) renderAssign(); else document.getElementById('assignGame').innerHTML=`<h3>🎉 Runde beendet!</h3><p class="muted">Du hast <b>${assign.score}/${assign.pool.length}</b> richtig. XP gesichert!</p><br><button class="btn" onclick="startAssign()">🔁 Neue Runde</button>`; }
+
+/* ============ MINISPIEL 2: IPv4 ============ */
+function ipToInt(ip){ const p=ip.trim().split('.'); if(p.length!==4||p.some(x=>!/^\d+$/.test(x)||+x>255)) return null; return p.reduce((a,o)=>(a<<8)+ +o,0)>>>0; }
+function intToIp(n){ return [24,16,8,0].map(s=>((n>>>s)&255)).join('.'); }
+function calcIP(){
+  const ip=document.getElementById('ipInput').value, pre=parseInt(document.getElementById('cidrInput').value,10);
+  const out=document.getElementById('ipResult');
+  const n=ipToInt(ip);
+  if(n===null||isNaN(pre)||pre<0||pre>32){ out.textContent='❌ Ungültige Eingabe. Bitte gültige IPv4-Adresse und CIDR 0–32 eingeben.'; return; }
+  const mask = pre===0?0:(0xFFFFFFFF << (32-pre))>>>0;
+  const net = (n & mask)>>>0, bcast = (net | (~mask))>>>0;
+  const hosts = Math.max(0, Math.pow(2,32-pre)-2);
+  out.textContent=`IP: ${ip}/${pre}\nSubnetzmaske: ${intToIp(mask)}\nNetzwerk-Adresse: ${intToIp(net)}\nBroadcast-Adresse: ${intToIp(bcast)}\nErste Host-Adresse: ${intToIp(net+1)}\nLetzte Host-Adresse: ${intToIp(bcast-1)}\nNutzbare Hosts: ${hosts.toLocaleString('de-DE')}\nGehört die IP zum Netz? ${n>=net && n<=bcast ? 'Ja ✅' : 'Nein ❌'}`;
+}
+let ipCheck=null;
+function newIPCheck(){
+  const nets=[[0,0,0,0],[192,168,0,0],[192,168,1,0],[10,0,0,0],[172,16,0,0]];
+  const [a,b]=shuffle([nets[Math.floor(Math.random()*nets.length)], Math.random()<.5?[0,0,0,0]:[192,168,1,0]]); // Dummy, echter Fall unten
+  const netBase = nets[Math.floor(Math.random()*nets.length)];
+  const pre = [24,24,16,26][Math.floor(Math.random()*4)];
+  const mask = (0xFFFFFFFF << (32-pre))>>>0;
+  const netInt = ((netBase[0]<<24|netBase[1]<<16|netBase[2]<<8|netBase[3])>>>0) & mask;
+  // 50 % im Netz, 50 % außerhalb
+  const inside = Math.random()<.5;
+  let testInt;
+  if(inside && pre<32) testInt = (netInt + 1 + Math.floor(Math.random()*Math.max(1,(Math.pow(2,32-pre)-3))))>>>0;
+  else testInt = (((Math.floor(Math.random()*224)+1)<<24 | Math.floor(Math.random()*256)<<16 | Math.floor(Math.random()*256)<<8 | Math.floor(Math.random()*256))>>>0);
+  ipCheck={netInt, mask, pre, testInt, answer: inside};
+  document.getElementById('ipCheckNet').textContent=`${intToIp(netInt)}/${pre}`;
+  document.getElementById('ipCheckIP').textContent=intToIp(testInt);
+  document.getElementById('ipCheckFeedback').textContent='Deine Entscheidung?';
+}
+function answerIPCheck(choice){
+  if(!ipCheck) return;
+  const ok = choice===ipCheck.answer;
+  document.getElementById('ipCheckFeedback').innerHTML = ok?`✅ <b>Richtig! +5 XP</b> ${intToIp(ipCheck.testInt)} gehört ${ipCheck.answer?'zum':'nicht zum'} Netz ${intToIp(ipCheck.netInt)}/${ipCheck.pre}.`:`❌ <b>Falsch.</b> ${intToIp(ipCheck.testInt)} gehört ${ipCheck.answer?'zum':'nicht zum'} Netz ${intToIp(ipCheck.netInt)}/${ipCheck.pre}.`;
+  if(ok){ state.mini.ipv4=(state.mini.ipv4||0)+1; document.getElementById('ipScore').textContent=state.mini.ipv4; awardXP(5,true);} else awardXP(0,false);
+  ipCheck=null;
+}
+
+/* ============ EXPORT / IMPORT / RESET ============ */
+function exportJSON(){
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='fi-systemintegration-fortschritt.json'; a.click(); URL.revokeObjectURL(a.href);
+}
+function importJSON(e){
+  const file=e.target.files[0]; if(!file) return;
+  const r=new FileReader();
+  r.onload=()=>{ try{ const d=JSON.parse(r.result); if(typeof d.xp!=='number'||typeof d.best!=='object') throw 0; state={...freshState(),...d}; saveState(); alert('✅ Fortschritt importiert!'); }catch(_){ alert('❌ Ungültige Datei. Bitte eine Export-Datei der App verwenden.'); } };
+  r.readAsText(file); e.target.value='';
+}
+function resetAll(){ if(!confirm("Wirklich ALLE Daten löschen? XP, Streak und Fortschritt werden zurückgesetzt.")) return; state=freshState(); localStorage.removeItem(KEY); updateHUD(); renderTopicCards(); alert('🔄 Alles zurückgesetzt.'); }
+
+/* ============ HELPERS & TASTATUR ============ */
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+document.addEventListener('keydown', e=>{
+  if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return; // nicht in Formularfeldern
+  if(e.key>='1' && e.key<='4'){
+    const idx=+e.key-1;
+    const btn=document.querySelector('.opt.selected')?.parentElement?.children[idx] || document.querySelectorAll('.opt')[idx];
+    if(btn && !btn.disabled && quiz && !quiz.locked && document.getElementById('view-topic').classList.contains('active')) selectOpt(idx, btn);
+    else if(btn && !btn.disabled && schnell && !schnell.locked && document.getElementById('view-schnellcheck').classList.contains('active')) schnellSelect(idx, btn);
+    else if(btn && !btn.disabled && assign && !assign.locked && document.getElementById('view-minigame').classList.contains('active')) btn.click();
+  }
+  if(e.key==='Enter'){
+    if(quiz && document.getElementById('view-topic').classList.contains('active') && quiz.selected>=0) checkAnswer();
+    else if(schnell && document.getElementById('view-schnellcheck').classList.contains('active') && schnell.selected>=0) schnellCheck();
+    else if(assign && document.getElementById('view-minigame').classList.contains('active') && document.getElementById('assignNext')?.style.display!=='none') nextAssign();
+  }
+});
+
+/* Start */
+updateHUD();
+</script>
+</body>
+</html>
